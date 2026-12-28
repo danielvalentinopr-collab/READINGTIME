@@ -1,5 +1,7 @@
 import { httpServerHandler } from "cloudflare:node";
-import "./server";
+import { app } from "./server";
+
+app.listen(3000);
 
 const api = httpServerHandler({ port: 3000 });
 
