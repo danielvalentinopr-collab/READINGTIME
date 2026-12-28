@@ -1,0 +1,6 @@
+{
+  "name": "READING TIME",
+  "description": "Aplicație interactivă în limba română pentru învățarea limbii spaniole cu exerciții AI, mod Endless și povești interactive cu traducere și pronunție.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

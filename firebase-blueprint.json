@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private learner profile storing CEFR Spanish level and aggregate learning stats.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "avatarColor": { "type": "string", "enum": ["#EF4444", "#EC4899", "#8B5CF6", "#2563EB", "#06B6D4", "#10B981", "#F97316", "#EAB308", "#DC2626", "#991B1B", "#1D4ED8", "#0F766E", "#047857", "#C2410C", "#6D28D9", "#18181B"] },
+        "cefrLevel": { "type": "string", "enum": ["A1", "A2", "B1", "B2", "C1"] },
+        "totalExercises": { "type": "integer" },
+        "totalCorrect": { "type": "integer" },
+        "endlessBest": { "type": "integer" },
+        "storiesCompleted": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "cefrLevel", "totalExercises", "totalCorrect", "endlessBest", "storiesCompleted", "xp", "createdAt", "updatedAt"]
+    },
+    "ExerciseSession": {
+      "title": "ExerciseSession",
+      "description": "Summary record of a completed exercise test or Endless run.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "enum": ["10", "20", "30", "endless"] },
+        "level": { "type": "string", "enum": ["A1", "A2", "B1", "B2", "C1"] },
+        "score": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "accuracy": { "type": "integer" },
+        "grade": { "type": "string", "enum": ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F"] },
+        "bestStreak": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "mode", "level", "score", "totalQuestions", "accuracy", "grade", "bestStreak", "createdAt"]
+    },
+    "CustomStory": {
+      "title": "CustomStory",
+      "description": "AI-generated Spanish short story saved by a learner (max 5 pages).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "level": { "type": "string", "enum": ["A1", "A2", "B1", "B2", "C1"] },
+        "titleEs": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "titleRo": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "summaryRo": { "type": "string", "maxLength": 300 },
+        "coverTheme": { "type": "string", "enum": ["cafe", "market", "music", "travel", "mystery", "general"] },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "prompt": { "type": "string", "maxLength": 350 },
+        "pageCount": { "type": "integer" },
+        "pages": { "type": "array" },
+        "vocab": { "type": "object" },
+        "questions": { "type": "array" },
+        "completed": { "type": "boolean" },
+        "bestScore": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "level", "titleEs", "titleRo", "summaryRo", "coverTheme", "imageUrl", "prompt", "pageCount", "pages", "vocab", "questions", "completed", "bestScore", "createdAt", "updatedAt"]
+    },
+    "ReadingProgress": {
+      "title": "ReadingProgress",
+      "description": "Tracks completion and best quiz score for built-in curated stories.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storyId": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "completed": { "type": "boolean" },
+        "bestScore": { "type": "integer" },
+        "lastPage": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "storyId", "completed", "bestScore", "lastPage", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private learner profile document owned strictly by userId."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ExerciseSession" },
+      "description": "Immutable exercise session history belonging to userId."
+    },
+    "/users/{userId}/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/CustomStory" },
+      "description": "AI-generated custom Spanish stories belonging to userId."
+    },
+    "/users/{userId}/readingProgress/{storyId}": {
+      "schema": { "$ref": "#/entities/ReadingProgress" },
+      "description": "Curated story reading progress belonging to userId."
+    }
+  }
+}
