@@ -705,7 +705,37 @@ app.use((req, res, next) => {
   if (req.path === "/api/images/search") return next();
   return res.status(503).json({ error: "GEMINI_API_KEY nu este configurată în Cloudflare Worker." });
 });
-app.use(express.json({ limit: "2mb" }));
+app.use((req, res, next) => {
+  const contentType = req.headers["content-type"] || "";
+  if (!["POST", "PUT", "PATCH"].includes(req.method) || !contentType.includes("application/json")) {
+    req.body = {};
+    return next();
+  }
+
+  let rawBody = "";
+  let tooLarge = false;
+  req.setEncoding("utf8");
+  req.on("data", (chunk: string) => {
+    if (tooLarge) return;
+    rawBody += chunk;
+    if (rawBody.length > 2 * 1024 * 1024) {
+      tooLarge = true;
+      res.status(413).json({ error: "Corpul cererii este prea mare." });
+    }
+  });
+  req.on("end", () => {
+    if (tooLarge || res.headersSent) return;
+    try {
+      req.body = rawBody ? JSON.parse(rawBody) : {};
+      next();
+    } catch {
+      res.status(400).json({ error: "Corpul JSON nu este valid." });
+    }
+  });
+  req.on("error", () => {
+    if (!res.headersSent) res.status(400).json({ error: "Nu am putut citi cererea." });
+  });
+});
 
 // Health check
 app.get("/api/health", (_req, res) => {
