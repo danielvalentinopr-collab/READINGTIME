@@ -22,3 +22,14 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: "1f01da2ecf1002c06bbe8707c6cd4bd5"
+      - name: Smoke test deployed Worker
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if curl --fail --silent --show-error https://readingtime.danielvalentinopr.workers.dev/api/health; then
+              echo
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Worker health check failed after deployment."
+          exit 1
