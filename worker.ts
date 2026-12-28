@@ -1,5 +1,14 @@
 import { httpServerHandler } from "cloudflare:node";
 import "./server";
 
-// The Express API starts on port 3000 in server.ts.
-export default httpServerHandler({ port: 3000 });
+const api = httpServerHandler({ port: 3000 });
+
+export default {
+  async fetch(request: Request, env: { ASSETS: { fetch: (request: Request) => Promise<Response> } }, ctx: ExecutionContext) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/")) {
+      return api.fetch(request, env, ctx);
+    }
+    return env.ASSETS.fetch(request);
+  },
+};
