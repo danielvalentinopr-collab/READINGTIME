@@ -4,14 +4,15 @@ import { GoogleGenAI } from "@google/genai";
 
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === "production";
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "MISSING_GEMINI_API_KEY";
 
 const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
+  apiKey: GEMINI_API_KEY,
   httpOptions: { headers: { "User-Agent": "aistudio-build" } },
 });
 
 const audioAi = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
+  apiKey: GEMINI_API_KEY,
   apiVersion: "v1beta",
   httpOptions: { headers: { "User-Agent": "aistudio-build" } },
 });
@@ -700,6 +701,11 @@ function looksLikeRoToEsQuestion(promptRo: string): boolean {
 }
 
 const app = express();
+app.use((req, res, next) => {
+  if (req.path === "/api/health" || process.env.GEMINI_API_KEY) return next();
+  if (req.path === "/api/images/search") return next();
+  return res.status(503).json({ error: "GEMINI_API_KEY nu este configurată în Cloudflare Worker." });
+});
 app.use(express.json({ limit: "2mb" }));
 
 // Health check
