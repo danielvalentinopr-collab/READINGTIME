@@ -1498,7 +1498,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  app.listen(PORT, () => {
     console.log(`READING TIME server listening on http://localhost:${PORT}`);
   });
 }
