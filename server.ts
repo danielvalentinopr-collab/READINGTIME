@@ -699,7 +699,7 @@ function looksLikeRoToEsQuestion(promptRo: string): boolean {
   );
 }
 
-const app = express();
+export const app = express();
 app.use((req, res, next) => {
   if (req.path === "/api/health" || process.env.GEMINI_API_KEY) return next();
   if (req.path === "/api/images/search") return next();
@@ -1480,23 +1480,4 @@ app.post("/api/tts", async (req, res) => {
     const { status, message } = formatGeminiError(err);
     res.status(status).json({ error: message });
   }
-});
-
-async function startServer() {
-  if (!isProd) {
-    const { createServer: createViteServer } = await import("vite");
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: "spa",
-    });
-    app.use(vite.middlewares);
-  }
-
-  app.listen(PORT, () => {
-    console.log(`READING TIME server listening on http://localhost:${PORT}`);
-  });
-}
-
-startServer().catch((err) => {
-  console.error("Failed to start server:", err);
 });
