@@ -384,6 +384,9 @@ async function searchWikipediaArticlePhotos(
       })
       .filter((x) => {
         const info = x.info;
+        // Never accept a Wikipedia gallery image unless its own file title
+        // matches the requested scene. Article relevance alone is insufficient.
+        if (!x.relevant) return false;
         if (!info || info.mime !== "image/jpeg") return false;
         const w = info.width || 0;
         const h = info.height || 0;
@@ -564,6 +567,7 @@ async function searchCommonsCategoryPhotos(categoryName: string): Promise<string
     return Object.values(data.query?.pages || {})
       .map((p) => ({
         title: p.title || "",
+        relevant: imageTitleIsRelevant(p.title || "", cleanCat),
         info: p.imageinfo?.[0],
         proScore: PRO_QUALITY_TITLE_PATTERN.test(p.title || "") ? 1 : 0,
       }))
