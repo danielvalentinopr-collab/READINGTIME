@@ -15,7 +15,10 @@ jobs:
         uses: oven-sh/setup-bun@v2
       - name: Install dependencies
         run: bun install
-      - name: Prepare full-bleed iOS icon\n        run: |\n          python3 -m pip install --quiet Pillow\n          python3 - <<'PY'
+      - name: Prepare full-bleed iOS icon
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
           from PIL import Image, ImageDraw
           from pathlib import Path
           
@@ -51,7 +54,9 @@ jobs:
           
           prepare("public/reading-time-icon.png", "public/reading-time-icon.png")
           print("Prepared Reading Time iOS icon")
-          PY\n\n      - name: Build frontend
+          PY
+
+      - name: Build frontend
         run: bun run build
       - name: Deploy dedicated Worker
         run: bunx wrangler deploy --config wrangler.jsonc
