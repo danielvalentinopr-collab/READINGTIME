@@ -550,9 +550,11 @@ export function ExercisePage({
                     {m.meta}
                   </span>
                 </div>
-                <p className="text-sm text-neutral-600 leading-relaxed">
-                  {m.desc}
-                </p>
+                {m.id === 'endless' && (
+                  <p className="text-sm text-neutral-600 leading-relaxed">
+                    {m.desc}
+                  </p>
+                )}
               </button>
             );
           })}
