@@ -257,12 +257,12 @@ async function searchCommonsPhotos(queryText: string): Promise<string[]> {
       .filter((x) => {
         const info = x.info;
         if (!x.relevant) return false;
-        if (!info || info.mime !== "image/jpeg") return false;
+        if (!info || !["image/jpeg", "image/png", "image/webp"].includes(info.mime || "")) return false;
         const w = info.width || 0;
         const h = info.height || 0;
-        if (w < 1400 || h < 850) return false;
+        if (w < 900 || h < 550) return false;
         const ratio = w / h;
-        if (ratio < 1.25 || ratio > 1.85) return false;
+        if (ratio < 1.0 || ratio > 2.0) return false;
         if (LOW_QUALITY_TITLE_PATTERN.test(x.title)) return false;
         const rawUrl = (info.thumburl || info.url || "").split("?")[0];
         if (!isValidStoryImageUrl(rawUrl)) return false;
@@ -387,12 +387,12 @@ async function searchWikipediaArticlePhotos(
         // Never accept a Wikipedia gallery image unless its own file title
         // matches the requested scene. Article relevance alone is insufficient.
         if (!x.relevant) return false;
-        if (!info || info.mime !== "image/jpeg") return false;
+        if (!info || !["image/jpeg", "image/png", "image/webp"].includes(info.mime || "")) return false;
         const w = info.width || 0;
         const h = info.height || 0;
-        if (w < 1400 || h < 850) return false;
+        if (w < 900 || h < 550) return false;
         const ratio = w / h;
-        if (ratio < 1.25 || ratio > 1.85) return false;
+        if (ratio < 1.0 || ratio > 2.0) return false;
         if (LOW_QUALITY_TITLE_PATTERN.test(x.title)) return false;
         const rawUrl = (info.thumburl || info.url || "").split("?")[0];
         return isValidStoryImageUrl(rawUrl) && !LOW_QUALITY_TITLE_PATTERN.test(rawUrl);
@@ -574,12 +574,12 @@ async function searchCommonsCategoryPhotos(categoryName: string): Promise<string
       .filter((x) => {
         const info = x.info;
         if (!x.relevant) return false;
-        if (!info || info.mime !== "image/jpeg") return false;
+        if (!info || !["image/jpeg", "image/png", "image/webp"].includes(info.mime || "")) return false;
         const w = info.width || 0;
         const h = info.height || 0;
-        if (w < 1400 || h < 850) return false;
+        if (w < 900 || h < 550) return false;
         const ratio = w / h;
-        if (ratio < 1.25 || ratio > 1.85) return false;
+        if (ratio < 1.0 || ratio > 2.0) return false;
         if (LOW_QUALITY_TITLE_PATTERN.test(x.title)) return false;
         const rawUrl = (info.thumburl || info.url || "").split("?")[0];
         return isValidStoryImageUrl(rawUrl) && !LOW_QUALITY_TITLE_PATTERN.test(rawUrl);
@@ -636,7 +636,12 @@ async function fetchWebStoryImage(
 
   // Every query is a complete AI-selected visual concept or scene. Never
   // construct a search from the first few words of the original prompt.
-  const allQueries = [...new Set(queries)].filter((q) => q.length >= 5).slice(0, 5);
+  const expandedQueries = queries.flatMap((q) => {
+    const words = q.split(/\s+/).filter((w) => w.length >= 3);
+    const shorter = words.length >= 3 ? [words.slice(0, 3).join(" "), words.slice(0, 2).join(" ")] : [];
+    return [q, ...shorter];
+  });
+  const allQueries = [...new Set(expandedQueries)].filter((q) => q.length >= 5).slice(0, 10);
 
   for (const q of allQueries) {
     const [commons, openverse] = await Promise.all([
