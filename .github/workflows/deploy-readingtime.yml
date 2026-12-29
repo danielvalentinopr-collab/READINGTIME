@@ -33,3 +33,5 @@ jobs:
           done
           echo "Worker health check failed after deployment."
           exit 1
+
+# Ensure the latest PWA icon asset is included in the deployment.
