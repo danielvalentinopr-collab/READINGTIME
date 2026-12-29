@@ -13,7 +13,6 @@ import {
 import {
   AnsweredQuestion,
   CATEGORY_LABELS,
-  CEFR_META,
   CefrLevel,
   ExerciseMode,
   ExerciseQuestion,
@@ -31,7 +30,6 @@ import {
 interface ExercisePageProps {
   cefrLevel: CefrLevel;
   endlessBest: number;
-  onOpenProfile: () => void;
   onCompleteSession: (
     session: Omit<ExerciseSessionRecord, 'id' | 'ownerId' | 'createdAtMs'>
   ) => void;
@@ -44,7 +42,6 @@ const ENDLESS_START_TIME = 22;
 export function ExercisePage({
   cefrLevel,
   endlessBest,
-  onOpenProfile,
   onCompleteSession,
 }: ExercisePageProps) {
   const [phase, setPhase] = useState<'setup' | 'playing' | 'summary'>('setup');
@@ -516,16 +513,6 @@ export function ExercisePage({
     return (
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
         <div className="mb-10">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-neutral-500 mb-3">
-            <span>Nivel activ: {cefrLevel} ({CEFR_META[cefrLevel].label})</span>
-            <span aria-hidden="true">·</span>
-            <button
-              onClick={onOpenProfile}
-              className="text-red-600 hover:text-red-700 font-semibold underline-offset-2 hover:underline"
-            >
-              Schimbă nivelul
-            </button>
-          </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-neutral-900 mb-3 [text-wrap:balance]">
             Antrenează-ți spaniola cu întrebări generate pe loc
           </h1>
@@ -765,9 +752,11 @@ export function ExercisePage({
                         <p className="text-emerald-700 font-semibold">
                           Corect: {item.question.options[item.question.correctIndex]}
                         </p>
-                        <p className="text-neutral-600 pt-0.5 leading-relaxed">
-                          {item.question.explanationRo}
-                        </p>
+                        {isEndless && (
+                          <p className="text-neutral-600 pt-0.5 leading-relaxed">
+                            {item.question.explanationRo}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -997,13 +986,15 @@ export function ExercisePage({
                     ? 'Corect!'
                     : `Răspuns corect: ${OPTION_LETTERS[currentQuestion.correctIndex]}. ${currentQuestion.options[currentQuestion.correctIndex]}`}
                 </div>
-                <p
-                  className={`text-xs sm:text-sm leading-relaxed mt-0.5 ${
-                    isCurrentCorrect ? 'text-emerald-800' : 'text-red-800'
-                  }`}
-                >
-                  {currentQuestion.explanationRo}
-                </p>
+                {isEndless && (
+                  <p
+                    className={`text-xs sm:text-sm leading-relaxed mt-0.5 ${
+                      isCurrentCorrect ? 'text-emerald-800' : 'text-red-800'
+                    }`}
+                  >
+                    {currentQuestion.explanationRo}
+                  </p>
+                )}
               </div>
             </div>
 
