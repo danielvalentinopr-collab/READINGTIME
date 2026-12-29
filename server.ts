@@ -585,8 +585,8 @@ async function fetchWebStoryImage(
   theme: string,
   excludeUrls: string[] = []
 ): Promise<string> {
-  // Search only for concrete scenes from the story. Broad theme/category fallbacks
-  // are intentionally avoided because they often return attractive but unrelated photos.
+  // Only search for scenes explicitly described in the story. Never fall back
+  // to a generic theme, location, or broad category.
   void theme;
   const excludeSet = new Set(excludeUrls.filter(Boolean));
   const queries = [...new Set(
@@ -598,16 +598,13 @@ async function fetchWebStoryImage(
 
   if (queries.length === 0) return "";
 
-  // Try the most specific scene first. Wikimedia Commons search relevance is
-  // more reliable than selecting a random image from a broad category.
+  // Search the full scene description across multiple independent image indexes.
   for (const q of queries) {
     const pool = await searchCommonsPhotos(q);
     const chosen = pickDiverseUrl(pool, excludeSet);
     if (chosen) return chosen;
   }
 
-  // Wikipedia article galleries are a secondary source, still queried with the
-  // complete scene description rather than a generic theme or first keyword.
   for (const q of queries) {
     const enGallery = await searchWikipediaArticlePhotos(q, "en");
     const chosenEn = pickDiverseUrl(enGallery, excludeSet);
@@ -617,7 +614,14 @@ async function fetchWebStoryImage(
     if (chosenEs) return chosenEs;
   }
 
-  // Do not attach a weakly related image. The designed cover remains visible.
+  // Openverse is a final independent source, queried only with the full,
+  // story-specific scene descriptions (never generic fallback terms).
+  for (const q of queries) {
+    const openversePool = await searchOpenverseImage(q);
+    const chosen = pickDiverseUrl(openversePool, excludeSet);
+    if (chosen) return chosen;
+  }
+
   return "";
 }
 
@@ -1393,9 +1397,14 @@ First evaluate safety. If safe, write the complete ${pageCount}-page Spanish sto
     const excludeUrls = Array.isArray(req.body?.excludeUrls)
       ? req.body.excludeUrls.filter((x: unknown): x is string => typeof x === "string").slice(0, 30)
       : [];
-    const imageQuery =
-      sanitizeString(parsed.imageSearchQuery, 80) || validTheme || "spain sunset";
+    const imageQuery = sanitizeString(parsed.imageSearchQuery, 320);
     const imageUrl = await fetchWebStoryImage(imageQuery, validTheme, excludeUrls);
+    if (!imageUrl) {
+      res.status(422).json({
+        error: "Nu am găsit o fotografie suficient de relevantă pentru această poveste. Încearcă din nou sau schimbă puțin subiectul.",
+      });
+      return;
+    }
 
     const story = {
       id: `ai-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
