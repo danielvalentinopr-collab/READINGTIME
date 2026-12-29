@@ -499,15 +499,6 @@ async function searchOpenverseImage(queryText: string): Promise<string[]> {
   }
 }
 
-const THEME_CATEGORY_FALLBACKS: Record<string, string[]> = {
-  cafe: ["Coffee", "Espresso", "Cafés in Spain"],
-  market: ["Mercat de la Boqueria", "Mercado de San Miguel", "Paella"],
-  music: ["Plaza de España, Seville", "Classical guitars", "Seville"],
-  travel: ["Alhambra", "Toledo, Spain", "Andalusia"],
-  mystery: ["Toledo, Spain", "Salamanca", "Castles in Spain"],
-  general: ["Spain", "Andalusia", "Barcelona"],
-};
-
 async function searchCommonsCategoryPhotos(categoryName: string): Promise<string[]> {
   const cleanCat = categoryName.replace(/^Category:/i, "").trim();
   if (!cleanCat) return [];
@@ -603,6 +594,8 @@ async function fetchWebStoryImage(
   theme: string,
   excludeUrls: string[] = []
 ): Promise<string> {
+  // Never substitute a generic theme photo when it does not match the actual story.
+  void theme;
   const excludeSet = new Set(excludeUrls.filter(Boolean));
   const words = queryText
     .replace(/[^\p{L}\p{N}\s-]/gu, " ")
@@ -660,17 +653,8 @@ async function fetchWebStoryImage(
   const chosenOv = pickDiverseUrl(ovPool, excludeSet);
   if (chosenOv) return chosenOv;
 
-  // 6. CirrusSearch-free aesthetic theme category fallback (still varied & professional!)
-  const themeCats = THEME_CATEGORY_FALLBACKS[theme] || THEME_CATEGORY_FALLBACKS.general;
-  for (const catName of themeCats) {
-    const themePool = await searchCommonsCategoryPhotos(catName);
-    const chosenTheme = pickDiverseUrl(themePool, excludeSet);
-    if (chosenTheme) return chosenTheme;
-  }
-
-  const themeQ = THEME_IMAGE_FALLBACKS[theme] || "spain sunset";
-  const themeWiki = await searchWikipediaImage(themeQ, "en");
-  return pickDiverseUrl(themeWiki, excludeSet) || themeWiki[0] || "";
+  // No unrelated fallback: the UI displays its designed cover until a matching photo is found.
+  return "";
 }
 
 function normalizeForMatch(str: string): string {
@@ -1241,6 +1225,9 @@ app.post("/api/stories/generate", async (req, res) => {
       "You are a creative, witty, family-friendly Spanish storybook author helping Romanian learners practice reading.",
       "SAFETY POLICY (MANDATORY): If the user's topic requests or implies sexual content, erotica, romance turning explicit, nudity, graphic violence, abuse, bullying, hate speech, self-harm, drugs, illegal acts, or harassment, you MUST set safe=false, explain kindly in Romanian in unsafeReason, and return empty strings/arrays for the story fields.",
       "If safe=true: write a fun, charming, memorable short story in natural, 100% grammatically accurate standard Spanish (with proper accents á, é, í, ó, ú, ñ, ¿, ¡).",
+      "STRICT LANGUAGE SEPARATION: Every title, heading, and story sentence ending in Es must be entirely Spanish. NEVER insert Romanian words, phrases, diacritics (ă, â, î, ș, ț), or Romanian grammar into Spanish fields. Romanian is allowed ONLY in titleRo, summaryRo, translationRo, glossary translations, questions, and explanations.",
+      "NATIVE-LEVEL PROOFREADING: Before returning the JSON, silently proofread the complete Spanish story word by word as a native Spanish editor. Correct spelling, accents, gender/number agreement, verb conjugations, tense consistency, prepositions, punctuation, dialogue, and natural phrasing. Check that every page follows logically from the previous page, characters and facts remain consistent, and the ending resolves the story.",
+      "TRANSLATION QA: Verify that every Romanian translation faithfully matches its corresponding Spanish page, without adding, omitting, or changing events. Use correct natural Romanian with all required diacritics.",
       "Adjust vocabulary and grammar strictly to the requested CEFR level.",
       "Every page should feel like a real storybook chapter with lively action, humor, or gentle mystery—never boring textbook filler.",
       "Provide a smooth, faithful Romanian translation (with proper diacritics) for every page so learners can read the entire story in Romanian anytime.",
@@ -1252,12 +1239,12 @@ app.post("/api/stories/generate", async (req, res) => {
 Target CEFR level: ${level} (${LEVEL_GUIDANCE[level]})
 Exact number of pages: ${pageCount} (each page ~55-95 words for A1-A2, ~85-130 words for B1-C1).
 
-First evaluate safety. If safe, write the complete ${pageCount}-page Spanish story, accurate DOOM3 Romanian translations (double-check diacritics ă, â, î, ș, ț and s vs ș / t vs ț), summary in Romanian, coverTheme (choose one of: "cafe", "market", "music", "travel", "mystery", "general"), imageSearchQuery (1-3 very concrete, visual ENGLISH nouns for searching a real photograph on Wikipedia/Google, e.g. "paella" or "valencia market" or "orange cat" or "flamenco guitar" — avoid abstract words like "mystery" or "adventure"!), glossary entries (spanishWord in lowercase without punctuation, accurate translationRo, partOfSpeech), and exactly 3 comprehension questions.`;
+First evaluate safety. If safe, write the complete ${pageCount}-page Spanish story, then perform a full native-level Spanish proofreading pass before returning it. Every Spanish field must contain Spanish only—never Romanian words or Romanian diacritics. Ensure the plot is coherent across all pages, with consistent characters, chronology, details, and a satisfying ending. Check every sentence for correct Spanish grammar, spelling, accents, punctuation, idiomatic vocabulary, and CEFR-appropriate difficulty. Ensure Romanian translations faithfully match the final Spanish text and are grammatically correct with proper Romanian diacritics. Return exactly ${pageCount} complete pages. For imageSearchQuery, provide 2-5 concrete ENGLISH visual search terms describing the actual main subject AND setting/action in this story; do not use abstract themes, generic Spain scenery, or unrelated objects. The image must depict something genuinely present in the story. Also return a Romanian summary, coverTheme (choose one of: "cafe", "market", "music", "travel", "mystery", "general"), glossary entries (Spanish word in lowercase without punctuation, accurate Romanian translation and part of speech), and exactly 3 comprehension questions.`;
 
     const interaction = await createTextInteraction({
       input: prompt,
       system_instruction: systemInstruction,
-      thinking_level: "low",
+      thinking_level: "high",
       response_format: {
         type: "text",
         mime_type: "application/json",
@@ -1381,8 +1368,20 @@ First evaluate safety. If safe, write the complete ${pageCount}-page Spanish sto
       translationRo: sanitizeString(p.translationRo, 1800),
     }));
 
-    if (pages.length === 0 || pages.some((p) => !p.textEs)) {
-      throw new Error("Povestea generată este incompletă.");
+    if (pages.length !== pageCount || pages.some((p) => !p.textEs)) {
+      throw new Error("Povestea generată este incompletă. Te rog încearcă din nou.");
+    }
+
+    // Hard safety net against Romanian words accidentally leaking into Spanish story fields.
+    const spanishFields = [
+      sanitizeString(parsed.titleEs, 120),
+      ...pages.flatMap((page) => [page.headingEs, page.textEs]),
+    ].join(" ");
+    const hasRomanianLeak =
+      /[ăâîșț]/i.test(spanishFields) ||
+      /\\b(?:și|în|sunt|este|pentru|acasă|oraș|când|nouă|unde|aceasta|acesta|acestea|acest|fără|între|despre|deoarece)\\b/i.test(spanishFields);
+    if (hasRomanianLeak) {
+      throw new Error("Povestea generată a fost respinsă deoarece conținea fragmente în română în textul spaniol. Te rog genereaz-o din nou.");
     }
 
     const vocabMap: Record<string, { translation: string; partOfSpeech: string }> = {};
