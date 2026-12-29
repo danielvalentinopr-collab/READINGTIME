@@ -39,13 +39,6 @@ interface ReadingPageProps {
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 const MAX_CUSTOM_STORIES = 3;
-const QUICK_PROMPTS = [
-  'O pisică detectivă care caută un cârnaț furat într-o piață din Valencia',
-  'Doi prieteni care încearcă să gătească paella pentru prima dată și încurcă ingredientele',
-  'O aventură amuzantă cu un papagal care vorbește prea mult la hotel',
-  'Un biciclist care descoperă o librărie secretă în timp ce plouă în Bilbao',
-];
-
 function StoryImage({
   src,
   alt,
@@ -1138,19 +1131,6 @@ export function ReadingPage({
                   placeholder="Ex: O aventură amuzantă cu un câine care învață să facă tacos în Mexic..."
                   className="w-full rounded-xl border border-neutral-300 focus:border-red-600 focus:ring-2 focus:ring-red-100 outline-none p-3.5 text-sm text-neutral-900 placeholder:text-neutral-400 resize-none transition-colors"
                 />
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {QUICK_PROMPTS.slice(0, 2).map((qp, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      disabled={creating}
-                      onClick={() => setStoryPrompt(qp)}
-                      className="text-left text-xs text-neutral-600 bg-neutral-100 hover:bg-red-50 hover:text-red-700 px-2.5 py-1.5 rounded-lg transition-colors"
-                    >
-                      Idee {idx + 1}: {qp.slice(0, 44)}...
-                    </button>
-                  ))}
-                </div>
               </div>
 
               <div className="grid sm:grid-cols-2 gap-4">
