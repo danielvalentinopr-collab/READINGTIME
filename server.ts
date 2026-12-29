@@ -134,7 +134,7 @@ function isValidStoryImageUrl(url: unknown): url is string {
 }
 
 const LOW_QUALITY_TITLE_PATTERN =
-  /old|vintage|19\d\d|18\d\d|17\d\d|bw|black.?and.?white|monochrome|map|plan|stamp|scan|logo|poster|drawing|painting|engraving|document|plaque|sign|menu|card|flag|coat_of_arms|icon|chart|diagram|seal|emblem|pictogram|collage|screenshot|flyer|brochure|ticket|receipt|book|page|text|sketch|selfie|crowd|tourist|amateur|flash|blur|meme|watermark|tripadvisor|yelp|webcam|cctv|grave|cemetery|hospital|funeral|protest|accident|lamb_head|pig_head|raw_|uncooked|statue|bust|banner/i;
+  /old|vintage|19\d\d|18\d\d|17\d\d|bw|black.?and.?white|monochrome|map|plan|stamp|scan|logo|poster|drawing|painting|engraving|document|plaque|sign|menu|card|coat_of_arms|icon|chart|diagram|seal|emblem|pictogram|collage|screenshot|flyer|brochure|ticket|receipt|book|page|text|sketch|selfie|crowd|tourist|amateur|flash|blur|meme|watermark|tripadvisor|yelp|webcam|cctv|grave|cemetery|hospital|funeral|protest|accident|lamb_head|pig_head|raw_|uncooked|statue|bust|banner/i;
 
 const PRO_QUALITY_TITLE_PATTERN =
   /\bDD\s*\d+|HDR|500px|sunset|sunrise|golden|dawn|dusk|reflection|panorama|mirador|aerial|view|night|twilight|macro/i;
@@ -256,7 +256,6 @@ async function searchCommonsPhotos(queryText: string): Promise<string[]> {
       })
       .filter((x) => {
         const info = x.info;
-        if (!x.relevant) return false;
         if (!x.relevant) return false;
         if (!info || info.mime !== "image/jpeg") return false;
         const w = info.width || 0;
