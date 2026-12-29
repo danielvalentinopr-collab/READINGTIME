@@ -585,66 +585,39 @@ async function fetchWebStoryImage(
   theme: string,
   excludeUrls: string[] = []
 ): Promise<string> {
-  // Never substitute a generic theme photo when it does not match the actual story.
+  // Search only for concrete scenes from the story. Broad theme/category fallbacks
+  // are intentionally avoided because they often return attractive but unrelated photos.
   void theme;
   const excludeSet = new Set(excludeUrls.filter(Boolean));
-  const words = queryText
-    .replace(/[^\p{L}\p{N}\s-]/gu, " ")
-    .trim()
-    .split(/\s+/)
-    .filter((w) => w.length > 2);
-  const shortQuery = words.slice(0, 2).join(" ");
-  const singleSubject = words[0] || "";
+  const queries = [...new Set(
+    queryText
+      .split(/[,;|\n]+/)
+      .map((q) => q.replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(/\s+/g, " ").trim())
+      .filter((q) => q.length >= 8)
+  )].slice(0, 4);
 
-  // 1. Primary (CirrusSearch-free & ultra-reliable!): Wikimedia Commons category photo pool
-  const catCandidates = buildCategoryCandidates(queryText);
-  for (const catName of catCandidates) {
-    const pool = await searchCommonsCategoryPhotos(catName);
-    const chosen = pickDiverseUrl(pool, excludeSet);
-    if (chosen) return chosen;
-  }
+  if (queries.length === 0) return "";
 
-  // 2. Secondary: Wikimedia Commons keyword search (when CirrusSearch isn't busy)
-  const commonsQueries = [queryText];
-  if (shortQuery && shortQuery.toLowerCase() !== queryText.toLowerCase()) {
-    commonsQueries.push(shortQuery);
-  }
-  if (singleSubject && singleSubject.toLowerCase() !== shortQuery.toLowerCase()) {
-    commonsQueries.push(singleSubject);
-  }
-
-  for (const q of commonsQueries) {
+  // Try the most specific scene first. Wikimedia Commons search relevance is
+  // more reliable than selecting a random image from a broad category.
+  for (const q of queries) {
     const pool = await searchCommonsPhotos(q);
     const chosen = pickDiverseUrl(pool, excludeSet);
     if (chosen) return chosen;
   }
 
-  // 3. Tertiary: Wikipedia EN & ES article image galleries
-  for (const q of commonsQueries) {
+  // Wikipedia article galleries are a secondary source, still queried with the
+  // complete scene description rather than a generic theme or first keyword.
+  for (const q of queries) {
     const enGallery = await searchWikipediaArticlePhotos(q, "en");
-    const chosenGalleryEn = pickDiverseUrl(enGallery, excludeSet);
-    if (chosenGalleryEn) return chosenGalleryEn;
-    const esGallery = await searchWikipediaArticlePhotos(q, "es");
-    const chosenGalleryEs = pickDiverseUrl(esGallery, excludeSet);
-    if (chosenGalleryEs) return chosenGalleryEs;
-  }
-
-  // 4. Wikipedia EN & ES high-res landscape pageimages
-  for (const q of commonsQueries) {
-    const enPool = await searchWikipediaImage(q, "en");
-    const chosenEn = pickDiverseUrl(enPool, excludeSet);
+    const chosenEn = pickDiverseUrl(enGallery, excludeSet);
     if (chosenEn) return chosenEn;
-    const esPool = await searchWikipediaImage(q, "es");
-    const chosenEs = pickDiverseUrl(esPool, excludeSet);
+    const esGallery = await searchWikipediaArticlePhotos(q, "es");
+    const chosenEs = pickDiverseUrl(esGallery, excludeSet);
     if (chosenEs) return chosenEs;
   }
 
-  // 5. Openverse high-res pool
-  const ovPool = await searchOpenverseImage(queryText);
-  const chosenOv = pickDiverseUrl(ovPool, excludeSet);
-  if (chosenOv) return chosenOv;
-
-  // No unrelated fallback: the UI displays its designed cover until a matching photo is found.
+  // Do not attach a weakly related image. The designed cover remains visible.
   return "";
 }
 
@@ -1230,7 +1203,7 @@ app.post("/api/stories/generate", async (req, res) => {
 Target CEFR level: ${level} (${LEVEL_GUIDANCE[level]})
 Exact number of pages: ${pageCount} (each page ~55-95 words for A1-A2, ~85-130 words for B1-C1).
 
-First evaluate safety. If safe, write the complete ${pageCount}-page Spanish story, then perform a full native-level Spanish proofreading pass before returning it. Every Spanish field must contain Spanish only—never Romanian words or Romanian diacritics. Ensure the plot is coherent across all pages, with consistent characters, chronology, details, and a satisfying ending. Check every sentence for correct Spanish grammar, spelling, accents, punctuation, idiomatic vocabulary, and CEFR-appropriate difficulty. Ensure Romanian translations faithfully match the final Spanish text and are grammatically correct with proper Romanian diacritics. Return exactly ${pageCount} complete pages. For imageSearchQuery, provide 2-5 concrete ENGLISH visual search terms describing the actual main subject AND setting/action in this story; do not use abstract themes, generic Spain scenery, or unrelated objects. The image must depict something genuinely present in the story. Also return a Romanian summary, coverTheme (choose one of: "cafe", "market", "music", "travel", "mystery", "general"), glossary entries (Spanish word in lowercase without punctuation, accurate Romanian translation and part of speech), and exactly 3 comprehension questions.`;
+First evaluate safety. If safe, write the complete ${pageCount}-page Spanish story, then perform a full native-level Spanish proofreading pass before returning it. Every Spanish field must contain Spanish only—never Romanian words or Romanian diacritics. Ensure the plot is coherent across all pages, with consistent characters, chronology, details, and a satisfying ending. Check every sentence for correct Spanish grammar, spelling, accents, punctuation, idiomatic vocabulary, and CEFR-appropriate difficulty. Ensure Romanian translations faithfully match the final Spanish text and are grammatically correct with proper Romanian diacritics. Return exactly ${pageCount} complete pages. For imageSearchQuery, return 2-4 distinct, concise ENGLISH photo-search queries separated by commas. Each query must describe one specific, photographable scene that is explicitly present in the story: the main subject plus the exact action and setting (for example: "woman reading a letter at a seaside cafe, Mediterranean terrace"). Prioritize the most visually important scene, concrete nouns, and recognizable locations/objects. Never return abstract emotions, genres, generic travel scenery, broad single words, or anything not explicitly in the story. Do not include multiple alternative unrelated subjects. Also return a Romanian summary, coverTheme (choose one of: "cafe", "market", "music", "travel", "mystery", "general"), glossary entries (Spanish word in lowercase without punctuation, accurate Romanian translation and part of speech), and exactly 3 comprehension questions.`;
 
     const interaction = await createTextInteraction({
       input: prompt,
