@@ -585,40 +585,38 @@ async function fetchWebStoryImage(
   theme: string,
   excludeUrls: string[] = []
 ): Promise<string> {
-  // Only search for scenes explicitly described in the story. Never fall back
-  // to a generic theme, location, or broad category.
+  // Image retrieval is best-effort: a missing photo must NEVER cancel story generation.
   void theme;
   const excludeSet = new Set(excludeUrls.filter(Boolean));
-  const queries = [...new Set(
-    queryText
-      .split(/[,;|\n]+/)
-      .map((q) => q.replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(/\s+/g, " ").trim())
-      .filter((q) => q.length >= 8)
-  )].slice(0, 4);
+  const clean = (s: string) => s.replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(/\s+/g, " ").trim();
+  const supplied = queryText.split(/[,;|\n]+/).map(clean).filter((q) => q.length >= 5);
+  const queries = [...new Set(supplied)].slice(0, 4);
 
-  if (queries.length === 0) return "";
+  // Try the specific English scene descriptions first, then progressively simpler
+  // story-derived searches so a strict AI query is not a single point of failure.
+  const fallbackTerms = clean(queryText)
+    .split(/\s+/)
+    .filter((w) => w.length >= 4)
+    .slice(0, 7)
+    .join(" ");
+  const allQueries = [...new Set([...queries, fallbackTerms])].filter((q) => q.length >= 5).slice(0, 5);
 
-  // Search the full scene description across multiple independent image indexes.
-  for (const q of queries) {
-    const pool = await searchCommonsPhotos(q);
-    const chosen = pickDiverseUrl(pool, excludeSet);
+  for (const q of allQueries) {
+    const [commons, openverse] = await Promise.all([
+      searchCommonsPhotos(q),
+      searchOpenverseImage(q),
+    ]);
+    const chosen = pickDiverseUrl([...commons, ...openverse], excludeSet);
     if (chosen) return chosen;
   }
 
-  for (const q of queries) {
-    const enGallery = await searchWikipediaArticlePhotos(q, "en");
-    const chosenEn = pickDiverseUrl(enGallery, excludeSet);
-    if (chosenEn) return chosenEn;
-    const esGallery = await searchWikipediaArticlePhotos(q, "es");
-    const chosenEs = pickDiverseUrl(esGallery, excludeSet);
-    if (chosenEs) return chosenEs;
-  }
-
-  // Openverse is a final independent source, queried only with the full,
-  // story-specific scene descriptions (never generic fallback terms).
-  for (const q of queries) {
-    const openversePool = await searchOpenverseImage(q);
-    const chosen = pickDiverseUrl(openversePool, excludeSet);
+  for (const q of allQueries) {
+    const [enGallery, esGallery, enThumbs] = await Promise.all([
+      searchWikipediaArticlePhotos(q, "en"),
+      searchWikipediaArticlePhotos(q, "es"),
+      searchWikipediaImage(q, "en"),
+    ]);
+    const chosen = pickDiverseUrl([...enGallery, ...esGallery, ...enThumbs], excludeSet);
     if (chosen) return chosen;
   }
 
@@ -1398,12 +1396,19 @@ First evaluate safety. If safe, write the complete ${pageCount}-page Spanish sto
       ? req.body.excludeUrls.filter((x: unknown): x is string => typeof x === "string").slice(0, 30)
       : [];
     const imageQuery = sanitizeString(parsed.imageSearchQuery, 320);
-    const imageUrl = await fetchWebStoryImage(imageQuery, validTheme, excludeUrls);
-    if (!imageUrl) {
-      res.status(422).json({
-        error: "Nu am găsit o fotografie suficient de relevantă pentru această poveste. Încearcă din nou sau schimbă puțin subiectul.",
-      });
-      return;
+    // Keep the story no matter what happens with external image providers.
+    // If the model returns no image query, build safe search phrases from the
+    // story title and actual page text (English searches are supported by sources).
+    const storySearchText = imageQuery || [
+      sanitizeString(parsed.titleEs, 120),
+      topicPrompt,
+      ...pages.slice(0, 2).map((p) => p.textEs.slice(0, 220)),
+    ].filter(Boolean).join(", ");
+    let imageUrl = "";
+    try {
+      imageUrl = await fetchWebStoryImage(storySearchText, validTheme, excludeUrls);
+    } catch (imageErr) {
+      console.warn("Optional story image lookup failed; continuing without image:", imageErr);
     }
 
     const story = {
