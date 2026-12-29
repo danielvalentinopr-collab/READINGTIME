@@ -634,14 +634,9 @@ async function fetchWebStoryImage(
   const supplied = queryText.split(/[,;|\n]+/).map(clean).filter((q) => q.length >= 5);
   const queries = [...new Set(supplied)].slice(0, 4);
 
-  // Try the specific English scene descriptions first, then progressively simpler
-  // story-derived searches so a strict AI query is not a single point of failure.
-  const fallbackTerms = clean(queryText)
-    .split(/\s+/)
-    .filter((w) => w.length >= 4)
-    .slice(0, 7)
-    .join(" ");
-  const allQueries = [...new Set([...queries, fallbackTerms])].filter((q) => q.length >= 5).slice(0, 5);
+  // Every query is a complete AI-selected visual concept or scene. Never
+  // construct a search from the first few words of the original prompt.
+  const allQueries = [...new Set(queries)].filter((q) => q.length >= 5).slice(0, 5);
 
   for (const q of allQueries) {
     const [commons, openverse] = await Promise.all([
@@ -1246,7 +1241,7 @@ app.post("/api/stories/generate", async (req, res) => {
 Target CEFR level: ${level} (${LEVEL_GUIDANCE[level]})
 Exact number of pages: ${pageCount} (each page ~55-95 words for A1-A2, ~85-130 words for B1-C1).
 
-First evaluate safety. If safe, write the complete ${pageCount}-page Spanish story, then perform a full native-level Spanish proofreading pass before returning it. Every Spanish field must contain Spanish only—never Romanian words or Romanian diacritics. Ensure the plot is coherent across all pages, with consistent characters, chronology, details, and a satisfying ending. Check every sentence for correct Spanish grammar, spelling, accents, punctuation, idiomatic vocabulary, and CEFR-appropriate difficulty. Ensure Romanian translations faithfully match the final Spanish text and are grammatically correct with proper Romanian diacritics. Return exactly ${pageCount} complete pages. For imageSearchQuery, return 2-4 distinct, concise ENGLISH photo-search queries separated by commas. Each query must describe one specific, photographable scene that is explicitly present in the story: the main subject plus the exact action and setting (for example: "woman reading a letter at a seaside cafe, Mediterranean terrace"). Prioritize the most visually important scene, concrete nouns, and recognizable locations/objects. Never return abstract emotions, genres, generic travel scenery, broad single words, or anything not explicitly in the story. Do not include multiple alternative unrelated subjects. Also return a Romanian summary, coverTheme (choose one of: "cafe", "market", "music", "travel", "mystery", "general"), glossary entries (Spanish word in lowercase without punctuation, accurate Romanian translation and part of speech), and exactly 3 comprehension questions.`;
+First evaluate safety. If safe, write the complete ${pageCount}-page Spanish story, then perform a full native-level Spanish proofreading pass before returning it. Every Spanish field must contain Spanish only—never Romanian words or Romanian diacritics. Ensure the plot is coherent across all pages, with consistent characters, chronology, details, and a satisfying ending. Check every sentence for correct Spanish grammar, spelling, accents, punctuation, idiomatic vocabulary, and CEFR-appropriate difficulty. Ensure Romanian translations faithfully match the final Spanish text and are grammatically correct with proper Romanian diacritics. Return exactly ${pageCount} complete pages. First, analyze the ENTIRE user idea and the complete story, not just the first word. Identify the single most iconic, instantly recognizable visual subject that best represents the central idea (a person, object, landmark, symbol, or specific scene). Return it in "iconicVisual" as one concise, concrete ENGLISH photo-search phrase, ideally 3-8 words. It must be directly supported by the user's full idea and story, not an incidental detail. Then return imageSearchQuery as 2-4 distinct concise ENGLISH photo-search queries, each describing a specific photographable scene explicitly present in the story. Prioritize the iconicVisual. Never choose a politician or public figure unless the user explicitly asks for that person. Never use the first word alone as the image subject. Avoid abstract emotions, genres, generic scenery, broad single words, and unrelated alternatives. Also return a Romanian summary, coverTheme (choose one of: "cafe", "market", "music", "travel", "mystery", "general"), glossary entries (Spanish word in lowercase without punctuation, accurate Romanian translation and part of speech), and exactly 3 comprehension questions.`;
 
     const interaction = await createTextInteraction({
       input: prompt,
@@ -1267,6 +1262,7 @@ First evaluate safety. If safe, write the complete ${pageCount}-page Spanish sto
               type: "string",
               enum: ["cafe", "market", "music", "travel", "mystery", "general"],
             },
+            iconicVisual: { type: "string" },
             imageSearchQuery: { type: "string" },
             pages: {
               type: "array",
@@ -1322,6 +1318,7 @@ First evaluate safety. If safe, write the complete ${pageCount}-page Spanish sto
             "titleRo",
             "summaryRo",
             "coverTheme",
+            "iconicVisual",
             "imageSearchQuery",
             "pages",
             "glossary",
@@ -1338,6 +1335,7 @@ First evaluate safety. If safe, write the complete ${pageCount}-page Spanish sto
       titleRo?: string;
       summaryRo?: string;
       coverTheme?: string;
+      iconicVisual?: string;
       imageSearchQuery?: string;
       pages?: Array<{
         pageNumber: number;
@@ -1436,15 +1434,15 @@ First evaluate safety. If safe, write the complete ${pageCount}-page Spanish sto
     const excludeUrls = Array.isArray(req.body?.excludeUrls)
       ? req.body.excludeUrls.filter((x: unknown): x is string => typeof x === "string").slice(0, 30)
       : [];
+    const iconicVisual = sanitizeString(parsed.iconicVisual, 100);
     const imageQuery = sanitizeString(parsed.imageSearchQuery, 320);
-    // Keep the story no matter what happens with external image providers.
-    // If the model returns no image query, build safe search phrases from the
-    // story title and actual page text (English searches are supported by sources).
+    // Search from the AI's interpretation of the complete idea/story.
+    // Do not fall back to the first words of the user's prompt: that often
+    // selects an incidental or unrelated subject.
     const storySearchText = [
-      topicPrompt,
+      iconicVisual,
       imageQuery,
       sanitizeString(parsed.titleEs, 120),
-      ...pages.slice(0, 2).map((p) => p.textEs.slice(0, 180)),
     ].filter(Boolean).join(", ");
     let imageUrl = "";
     try {
