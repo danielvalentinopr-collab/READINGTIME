@@ -532,10 +532,6 @@ export default function App() {
                 <BrandLogo size={56} />
               </div>
 
-              <div className="text-xs font-semibold text-red-600 mb-3 tracking-wide uppercase">
-                Spaniolă · A1–C1
-              </div>
-
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-neutral-900 leading-[1.12] mb-4 [text-wrap:balance]">
                 Citește povești.
                 <br />
@@ -566,13 +562,6 @@ export default function App() {
                 {authLoading ? 'Se conectează...' : 'Continuă cu Google'}
               </button>
 
-              <div className="mt-8 pt-6 border-t border-neutral-100 flex items-center justify-center gap-6 text-xs text-neutral-500 font-medium">
-                <span>A1–C1</span>
-                <span className="text-neutral-300">·</span>
-                <span className="text-red-600 font-semibold">Mod Endless</span>
-                <span className="text-neutral-300">·</span>
-                <span>Note A+ → F</span>
-              </div>
             </div>
           </main>
         </div>
@@ -651,7 +640,6 @@ export default function App() {
             <ExercisePage
               cefrLevel={profile.cefrLevel}
               endlessBest={profile.endlessBest}
-              onOpenProfile={() => setProfileOpen(true)}
               onCompleteSession={(s) => void handleCompleteSession(s)}
             />
           ) : (
