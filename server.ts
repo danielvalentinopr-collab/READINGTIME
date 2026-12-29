@@ -133,15 +133,6 @@ function isValidStoryImageUrl(url: unknown): url is string {
   return true;
 }
 
-const THEME_IMAGE_FALLBACKS: Record<string, string> = {
-  cafe: "coffee cafe spain",
-  market: "market food spain",
-  music: "guitar music spain",
-  travel: "spain street travel",
-  mystery: "old alley lantern",
-  general: "spain landscape architecture",
-};
-
 const LOW_QUALITY_TITLE_PATTERN =
   /old|vintage|19\d\d|18\d\d|17\d\d|bw|black.?and.?white|monochrome|map|plan|stamp|scan|logo|poster|drawing|painting|engraving|document|plaque|sign|menu|card|flag|coat_of_arms|icon|chart|diagram|seal|emblem|pictogram|collage|screenshot|flyer|brochure|ticket|receipt|book|page|text|sketch|selfie|crowd|tourist|amateur|flash|blur|meme|watermark|tripadvisor|yelp|webcam|cctv|grave|cemetery|hospital|funeral|protest|accident|lamb_head|pig_head|raw_|uncooked|statue|bust|banner/i;
 
@@ -975,7 +966,7 @@ Return "options" (4 strictly distinct strings), "correctAnswer" (exact string of
           } else if (hasBlank && normAnswer.length >= 3) {
             // If a fill-in-the-blank sentence accidentally still contains the exact answer as a word
             const escaped = normAnswer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-            if (new RegExp(`\\b${escaped}\\b`, "i").test(normSpanish)) {
+            if (new RegExp(`\b${escaped}\b`, "i").test(normSpanish)) {
               return null;
             }
           }
@@ -1379,7 +1370,7 @@ First evaluate safety. If safe, write the complete ${pageCount}-page Spanish sto
     ].join(" ");
     const hasRomanianLeak =
       /[ăâîșț]/i.test(spanishFields) ||
-      /\\b(?:și|în|sunt|este|pentru|acasă|oraș|când|nouă|unde|aceasta|acesta|acestea|acest|fără|între|despre|deoarece)\\b/i.test(spanishFields);
+      /\b(?:și|în|sunt|este|pentru|acasă|oraș|când|nouă|unde|aceasta|acesta|acestea|acest|fără|între|despre|deoarece)\b/i.test(spanishFields);
     if (hasRomanianLeak) {
       throw new Error("Povestea generată a fost respinsă deoarece conținea fragmente în română în textul spaniol. Te rog genereaz-o din nou.");
     }
