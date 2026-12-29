@@ -569,6 +569,7 @@ async function searchCommonsCategoryPhotos(categoryName: string): Promise<string
       }))
       .filter((x) => {
         const info = x.info;
+        if (!x.relevant) return false;
         if (!info || info.mime !== "image/jpeg") return false;
         const w = info.width || 0;
         const h = info.height || 0;
@@ -648,12 +649,11 @@ async function fetchWebStoryImage(
   }
 
   for (const q of allQueries) {
-    const [enGallery, esGallery, enThumbs] = await Promise.all([
+    const [enGallery, esGallery] = await Promise.all([
       searchWikipediaArticlePhotos(q, "en"),
       searchWikipediaArticlePhotos(q, "es"),
-      searchWikipediaImage(q, "en"),
     ]);
-    const chosen = pickDiverseUrl([...enGallery, ...esGallery, ...enThumbs], excludeSet);
+    const chosen = pickDiverseUrl([...enGallery, ...esGallery], excludeSet);
     if (chosen) return chosen;
   }
 
