@@ -139,6 +139,36 @@ const LOW_QUALITY_TITLE_PATTERN =
 const PRO_QUALITY_TITLE_PATTERN =
   /\bDD\s*\d+|HDR|500px|sunset|sunrise|golden|dawn|dusk|reflection|panorama|mirador|aerial|view|night|twilight|macro/i;
 
+function normalizeImageTerms(value: string): string[] {
+  const aliases: Record<string, string> = {
+    mexican: "mexico", mexicana: "mexico", mexicano: "mexico", méxico: "mexico",
+    bandera: "flag", flags: "flag",
+    cumpleanos: "birthday", cumpleaños: "birthday", cumple: "birthday",
+    fiestas: "party", celebracion: "celebration", celebración: "celebration",
+  };
+  const stop = new Set(["the", "and", "for", "with", "from", "at", "in", "on", "una", "uno", "un", "una", "de", "del", "la", "el", "los", "las", "por", "para", "con", "sobre", "que", "this", "that", "scene", "photo", "photograph", "story"]);
+  return [...new Set(value.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[^a-z0-9\\s]/g, " ").split(/\\s+/)
+    .filter((w) => w.length >= 3 && !stop.has(w))
+    .map((w) => aliases[w] || w))];
+}
+
+function imageTitleIsRelevant(title: string, query: string): boolean {
+  const q = normalizeImageTerms(query);
+  const t = new Set(normalizeImageTerms(title));
+  if (q.length === 0 || t.size === 0) return false;
+
+  // Important named subjects must both appear: a Mexico flag is not a city photo.
+  if (q.includes("mexico") && q.includes("flag")) {
+    return t.has("mexico") && t.has("flag");
+  }
+  if (q.includes("birthday") && !t.has("birthday")) return false;
+
+  const matches = q.filter((word) => t.has(word)).length;
+  const required = q.length >= 3 ? 2 : 1;
+  return matches >= required;
+}
+
 function pickDiverseUrl(candidates: string[], excludeSet: Set<string>): string {
   const unique = [...new Set(candidates)].filter((u) => !excludeSet.has(u));
   if (unique.length === 0) return "";
@@ -215,6 +245,7 @@ async function searchCommonsPhotos(queryText: string): Promise<string[]> {
         );
         return {
           title,
+          relevant: imageTitleIsRelevant(title, cleanQuery),
           index: p.index ?? 99,
           info: p.imageinfo?.[0],
           titleMatches,
@@ -225,6 +256,8 @@ async function searchCommonsPhotos(queryText: string): Promise<string[]> {
       })
       .filter((x) => {
         const info = x.info;
+        if (!x.relevant) return false;
+        if (!x.relevant) return false;
         if (!info || info.mime !== "image/jpeg") return false;
         const w = info.width || 0;
         const h = info.height || 0;
@@ -345,6 +378,7 @@ async function searchWikipediaArticlePhotos(
         return {
           title,
           info: p.imageinfo?.[0],
+          relevant: imageTitleIsRelevant(title, cleanQuery),
           titleMatches: queryKeywords.reduce((acc, kw) => acc + (normTitle.includes(kw) ? 1 : 0), 0),
           proScore: PRO_QUALITY_TITLE_PATTERN.test(title) ? 1 : 0,
         };
@@ -469,11 +503,15 @@ async function searchOpenverseImage(queryText: string): Promise<string[]> {
         width?: number;
         height?: number;
         mature?: boolean;
+        title?: string;
+        tags?: Array<{ name?: string }>;
       }>;
     };
     return (Array.isArray(data.results) ? data.results : [])
       .filter((r) => {
         if (!r || r.mature === true) return false;
+        const searchableMetadata = [r.title || "", ...(r.tags || []).map((tag) => tag.name || "")].join(" ");
+        if (!imageTitleIsRelevant(searchableMetadata, cleanQuery)) return false;
         if (!isValidStoryImageUrl(r.url)) return false;
         const w = r.width || 0;
         const h = r.height || 0;
@@ -1399,10 +1437,11 @@ First evaluate safety. If safe, write the complete ${pageCount}-page Spanish sto
     // Keep the story no matter what happens with external image providers.
     // If the model returns no image query, build safe search phrases from the
     // story title and actual page text (English searches are supported by sources).
-    const storySearchText = imageQuery || [
-      sanitizeString(parsed.titleEs, 120),
+    const storySearchText = [
       topicPrompt,
-      ...pages.slice(0, 2).map((p) => p.textEs.slice(0, 220)),
+      imageQuery,
+      sanitizeString(parsed.titleEs, 120),
+      ...pages.slice(0, 2).map((p) => p.textEs.slice(0, 180)),
     ].filter(Boolean).join(", ");
     let imageUrl = "";
     try {
