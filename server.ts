@@ -147,8 +147,8 @@ function normalizeImageTerms(value: string): string[] {
     fiestas: "party", celebracion: "celebration", celebración: "celebration",
   };
   const stop = new Set(["the", "and", "for", "with", "from", "at", "in", "on", "una", "uno", "un", "una", "de", "del", "la", "el", "los", "las", "por", "para", "con", "sobre", "que", "this", "that", "scene", "photo", "photograph", "story"]);
-  return [...new Set(value.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
-    .replace(/[^a-z0-9\\s]/g, " ").split(/\\s+/)
+  return [...new Set(value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s]/g, " ").split(/\s+/)
     .filter((w) => w.length >= 3 && !stop.has(w))
     .map((w) => aliases[w] || w))];
 }
