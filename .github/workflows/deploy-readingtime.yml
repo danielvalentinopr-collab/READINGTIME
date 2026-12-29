@@ -52,7 +52,7 @@ jobs:
               Path(target).parent.mkdir(parents=True, exist_ok=True)
               canvas.save(target, "PNG", optimize=True)
           
-          prepare("public/reading-time-icon.png", "public/reading-time-icon.png")
+          prepare("src/assets/images/20D40BE2-AB1D-45B2-A4D4-899BE9157FAC.jpeg", "public/reading-time-icon.png")
           print("Prepared Reading Time iOS icon")
           PY
 
